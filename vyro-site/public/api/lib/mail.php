@@ -117,7 +117,7 @@ function mail_text(array $v): string
     return trim($out) . "\n\n-- \nVYRO · " . app_url() . "\n";
 }
 
-function send_mail(string $to, string $subject, array $view): bool
+function send_mail(string $to, string $subject, array $view, ?string $replyTo = null): bool
 {
     $view['heading'] ??= $subject;
     $text = mail_text($view);
@@ -133,7 +133,64 @@ function send_mail(string $to, string $subject, array $view): bool
         . chunk_split(base64_encode($content), 76, "\r\n");
     $body = $part('text/plain', $text) . $part('text/html', $html) . "--$boundary--\r\n";
     $headers = "From: $from\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$boundary\"";
-    return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $body, $headers);
+    if ($replyTo !== null && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+        $headers .= "\r\nReply-To: <$replyTo>";
+    }
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    // With a mailbox password configured, send through the mailbox itself
+    // (better delivery); otherwise, or if that fails, use the host's mailer.
+    if ((string) cfg('smtp_password', '') !== '' && smtp_send($to, $encodedSubject, $headers, $body)) {
+        return true;
+    }
+    return @mail($to, $encodedSubject, $body, $headers);
+}
+
+/** Sends one message through the configured mailbox over TLS. False on any failure. */
+function smtp_send(string $to, string $encodedSubject, string $headers, string $body): bool
+{
+    $domain = (string) (parse_url(app_url(), PHP_URL_HOST) ?: 'localhost');
+    $host = (string) cfg('smtp_host', "mail.$domain");
+    $user = (string) cfg('smtp_user', "info@$domain");
+    $socket = @stream_socket_client(
+        "ssl://$host:" . (int) cfg('smtp_port', 465), $errno, $errstr, 15, STREAM_CLIENT_CONNECT,
+        stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]),
+    );
+    if (!$socket) {
+        error_log("smtp: cannot connect to $host: $errstr");
+        return false;
+    }
+    stream_set_timeout($socket, 20);
+    $read = function () use ($socket): string {
+        $data = '';
+        while (($line = fgets($socket, 515)) !== false) {
+            $data .= $line;
+            if (substr($line, 3, 1) === ' ') {
+                break;
+            }
+        }
+        return $data;
+    };
+    // Sends a command and checks the reply starts with the expected code.
+    $say = function (?string $command, string $expect) use ($socket, $read): bool {
+        if ($command !== null) {
+            fwrite($socket, $command . "\r\n");
+        }
+        return str_starts_with($read(), $expect);
+    };
+    $ok = $say(null, '220') && $say("EHLO $domain", '250') && $say('AUTH LOGIN', '334')
+        && $say(base64_encode($user), '334') && $say(base64_encode((string) cfg('smtp_password')), '235')
+        && $say("MAIL FROM:<$user>", '250') && $say("RCPT TO:<$to>", '250') && $say('DATA', '354');
+    if ($ok) {
+        $message = "To: <$to>\r\nSubject: $encodedSubject\r\nDate: " . date('r') . "\r\n$headers\r\n\r\n$body";
+        // A line holding only "." would end the message early (RFC 5321 4.5.2).
+        $message = (string) preg_replace('/^\./m', '..', (string) preg_replace('/\r\n|\r|\n/', "\r\n", $message));
+        $ok = $say($message . "\r\n.", '250');
+    } else {
+        error_log('smtp: the mailbox refused the login or the recipient');
+    }
+    @fwrite($socket, "QUIT\r\n");
+    fclose($socket);
+    return $ok;
 }
 
 /** How a dashboard notification looks as an email. */

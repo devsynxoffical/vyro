@@ -1,4 +1,4 @@
-import { EMAIL, INSTAGRAM, openMeetingModal } from '../../lib/constants';
+import { EMAIL, INSTAGRAM, PHONE_DISPLAY, WHATSAPP, openMeetingModal } from '../../lib/constants';
 
 /** Footer for non-home routes only — home uses the redesign inline footer. */
 export function SiteFooter() {
@@ -27,6 +27,9 @@ export function SiteFooter() {
       <div className="contact-links">
         <a className="contact-links__plain" href={EMAIL}>
           info@vyroes.tech
+        </a>
+        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${PHONE_DISPLAY}`}>
+          WhatsApp
         </a>
         <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer">
           Instagram

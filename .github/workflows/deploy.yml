@@ -11,6 +11,12 @@
 #   OMPAY_BASE_URL         optional; defaults to the OMPAY sandbox (test keys). For live
 #                          keys set it to https://api.truepay.ompay.om
 #   EMAIL_FROM, ADMIN_EMAILS, DB_HOST, VITE_INVOICE_FROM   optional
+#   GA_MEASUREMENT_ID      optional; Google Analytics 4 id, e.g. G-XXXXXXXXXX
+#   MEETING_TO             optional; where "Book a meeting" requests go (default: first ADMIN_EMAILS)
+#   SMTP_HOST, SMTP_USER   optional; default mail.<domain> and info@<domain>
+# Optional secret:
+#   SMTP_PASSWORD          the mailbox password; emails are then sent through the mailbox
+#                          itself (better delivery) instead of the host's built-in mailer
 name: Deploy website
 
 on:
@@ -49,6 +55,8 @@ jobs:
         working-directory: vyro-site
         env:
           VITE_INVOICE_FROM: ${{ vars.VITE_INVOICE_FROM || secrets.VITE_INVOICE_FROM }}
+          VITE_GA_ID: ${{ vars.GA_MEASUREMENT_ID || secrets.GA_MEASUREMENT_ID }}
+          VITE_SITE_URL: ${{ vars.APP_URL || secrets.APP_URL }}
         run: npm run build
 
       # The server's settings file is created here from secrets, so passwords
@@ -66,6 +74,10 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           EMAIL_FROM: ${{ vars.EMAIL_FROM || secrets.EMAIL_FROM }}
           ADMIN_EMAILS: ${{ vars.ADMIN_EMAILS || secrets.ADMIN_EMAILS }}
+          MEETING_TO: ${{ vars.MEETING_TO || secrets.MEETING_TO }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || secrets.SMTP_HOST }}
+          SMTP_USER: ${{ vars.SMTP_USER || secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
           for name in DB_NAME DB_USER DB_PASSWORD CRON_SECRET APP_URL; do
             if [ -z "${!name}" ]; then echo "::error::Missing $name (see the top of this workflow file)"; exit 1; fi
@@ -87,6 +99,9 @@ jobs:
               "admin_emails" => $e("ADMIN_EMAILS"),
             ];
             if ($config["email_from"] === "") unset($config["email_from"]);
+            foreach (["MEETING_TO" => "meeting_to", "SMTP_HOST" => "smtp_host", "SMTP_USER" => "smtp_user", "SMTP_PASSWORD" => "smtp_password"] as $env => $key) {
+              if ($e($env) !== "") $config[$key] = $e($env);
+            }
             file_put_contents("vyro-site/dist/api/config.php", "<?php\nreturn " . var_export($config, true) . ";\n");
           '
           php -l vyro-site/dist/api/config.php

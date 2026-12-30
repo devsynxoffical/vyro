@@ -87,7 +87,7 @@ export function PlatformPage() {
             viewport={{ once: true }}
             transition={t(0.75)}
           >
-            <img src="/brand/hero.png" alt="Vyro platform dashboard" />
+            <img src="/brand/hero.webp" width={1600} height={1040} loading="lazy" decoding="async" alt="Vyro platform dashboard" />
             <div className="media-badge">Live tracking + product configurator</div>
           </motion.div>
         </div>

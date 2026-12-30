@@ -130,6 +130,50 @@ try {
         send($status);
     }
 
+    /* Public: the "Book a meeting" form on the website. */
+    if ($path === 'meeting') {
+        if ($method !== 'POST') {
+            fail(405, 'Method not allowed');
+        }
+        // Only the site's own pages may post here.
+        $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+        if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== parse_url(app_url(), PHP_URL_HOST)
+            && parse_url($origin, PHP_URL_HOST) !== ($_SERVER['HTTP_HOST'] ?? '')) {
+            fail(403, 'Forbidden');
+        }
+        $in = input();
+        $line = fn (string $key, int $max) => mb_substr(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) ($in[$key] ?? ''))), 0, $max);
+        if ($line('website', 200) !== '') {
+            send(['success' => true]); // a hidden field only robots fill in
+        }
+        $name = $line('name', 120);
+        $email = $line('email', 200);
+        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            fail(400, 'Please enter your name and a valid email address.');
+        }
+        if (!rate_ok('meeting:' . client_ip(), 5, 3600)) {
+            fail(429, 'Too many requests. Please try again later or email us directly.');
+        }
+        $goal = $line('goal', 100) ?: 'Meeting request';
+        $admins = array_values(array_filter(array_map('trim', explode(',', (string) cfg('admin_emails', '')))));
+        $to = (string) cfg('meeting_to', $admins[0] ?? 'info@' . (parse_url(app_url(), PHP_URL_HOST) ?: 'localhost'));
+        $sent = send_mail($to, "New meeting request: $goal - $name", [
+            'heading' => 'New meeting request',
+            'tone' => 'ok', 'label' => 'Website',
+            'body' => mb_substr(trim((string) ($in['message'] ?? '')), 0, 5000) ?: 'No message was added.',
+            'rows' => [
+                ['Name', $name], ['Email', $email], ['Phone', $line('phone', 50) ?: 'Not provided'], ['Meeting goal', $goal],
+                ['Preferred date', $line('date', 50) ?: 'Flexible'], ['Best time', $line('time', 50) ?: 'Flexible'],
+            ],
+            'button' => ['Reply to ' . $name, 'mailto:' . $email],
+            'note' => 'Sent from the "Book a meeting" form on the website. Replying to this email answers ' . $name . ' directly.',
+        ], $email);
+        if (!$sent) {
+            fail(502, 'Your request could not be sent. Please email us directly.');
+        }
+        send(['success' => true]);
+    }
+
     /* Scheduled jobs and setup, protected by the cron secret. */
     if ($path === 'cron/migrate') {
         need_cron_secret();

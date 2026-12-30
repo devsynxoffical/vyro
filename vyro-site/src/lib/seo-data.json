@@ -1,0 +1,35 @@
+{
+  "site": "https://vyroes.tech",
+  "name": "Vyro",
+  "image": "/brand/share.jpg",
+  "pages": {
+    "/": {
+      "title": "Vyro — AI Virtual Try-On for Online Stores | Make Online Shopping Feel Real",
+      "description": "Vyro adds AI virtual try-on to your existing e-commerce website. Shoppers try glasses, watches, jewelry and accessories live on camera — on any phone, with no app."
+    },
+    "/try-on": {
+      "title": "Live Virtual Try-On Demo — Vyro",
+      "description": "Try rings, watches, necklaces and glasses on your own camera. A live demo of Vyro's AI virtual try-on, running in your browser with nothing to install."
+    },
+    "/challenge": {
+      "title": "The Challenge: Shoppers Still Have to Imagine — Vyro",
+      "description": "Static photos and size charts were never built for styled goods. See why online retail loses confidence and sales, and how virtual try-on fixes it."
+    },
+    "/platform": {
+      "title": "The Platform: AI Try-On Infrastructure for Retailers — Vyro",
+      "description": "Tracking, rendering and rollout tools designed for retailers. AI try-on infrastructure your store can actually adopt."
+    },
+    "/experience": {
+      "title": "The Experience: What Shoppers See and Feel — Vyro",
+      "description": "Camera try-on that runs inside your store: fast, visual and built for mobile-first shopping."
+    },
+    "/integrate": {
+      "title": "Integration: Add Virtual Try-On to Your Existing Website — Vyro",
+      "description": "Vyro enhances the store you run today. No forced migration and no rebuild — add virtual try-on to your current e-commerce website."
+    },
+    "/pricing": {
+      "title": "Pricing: Virtual Try-On Subscriptions — Vyro",
+      "description": "A clear commercial model with serious support. Start with a subscription that matches your catalog and growth stage."
+    }
+  }
+}

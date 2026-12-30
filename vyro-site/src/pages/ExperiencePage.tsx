@@ -33,7 +33,7 @@ export function ExperiencePage() {
             viewport={{ once: true }}
             transition={t()}
           >
-            <img src="/brand/tryon-ring.jpg" alt="Ring try-on detail" />
+            <img src="/brand/tryon-ring.jpg" loading="lazy" decoding="async" alt="Ring try-on detail" />
             <figcaption>Ring placement with hand tracking</figcaption>
           </motion.figure>
           <motion.figure
@@ -43,7 +43,7 @@ export function ExperiencePage() {
             viewport={{ once: true }}
             transition={{ ...t(), delay: reduce ? 0 : 0.1 }}
           >
-            <img src="/brand/tryon-mobile.webp" alt="Mobile try-on" />
+            <img src="/brand/tryon-mobile.webp" loading="lazy" decoding="async" alt="Mobile try-on" />
             <figcaption>Optimized for phone cameras</figcaption>
           </motion.figure>
         </div>

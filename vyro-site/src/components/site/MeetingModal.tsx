@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EMAIL } from '../../lib/constants';
+import { trackEvent } from '../../lib/analytics';
 
 type MeetingModalProps = {
   open: boolean;
@@ -60,13 +61,14 @@ export function MeetingModal({ open, onClose }: MeetingModalProps) {
     const data = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     setSubmitting(true);
     try {
-      const res = await fetch('/send-meeting.php', {
+      const res = await fetch('/api/meeting', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.success) {
+        trackEvent('generate_lead', { method: 'meeting_form', goal: data.goal || '' });
         setShowSuccess(true);
         return;
       }
@@ -140,6 +142,15 @@ export function MeetingModal({ open, onClose }: MeetingModalProps) {
               </p>
 
               <form id="meetingForm" ref={formRef} noValidate onSubmit={onSubmit}>
+                {/* Left empty by people; robots that fill every field are ignored by the server. */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                />
                 <div className="field-row">
                   <div className="field">
                     <label htmlFor="mName">Name</label>

@@ -1,20 +1,95 @@
-# Single-page app: any address that is not a real file is served by index.html,
-# so /try-on, /login, /portal, /admin and /embed work on refresh and direct links.
+# ---------------------------------------------------------------- addresses
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+
+  # Always use the secure address.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  # One address per page: www.vyroes.tech → vyroes.tech
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+
+  # Hidden files (.env, .git, …) are never served.
+  RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
   # The API and uploaded files are handled by their own folders.
   RewriteRule ^(api|uploads)/ - [L]
+
+  # Public pages have their own HTML file with the right title and share tags
+  # (/pricing → pricing.html). Visitors and search engines see the short address.
+  RewriteCond %{THE_REQUEST} \s/([a-z0-9-]+)\.html[\s?] [NC]
+  RewriteCond %{REQUEST_URI} !^/index\.html$ [NC]
+  RewriteRule ^ /%1 [R=301,L]
+  RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+  RewriteRule ^([a-z0-9-]+)/?$ $1.html [L]
+
+  # Everything else that is not a real file is the single-page app, so /login,
+  # /portal, /admin and /embed work on refresh and direct links.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ index.html [L]
 </IfModule>
 
-# The loader on client websites must always be fresh.
+Options -Indexes
+ServerSignature Off
+
+# ----------------------------------------------------------------- security
 <IfModule mod_headers.c>
+  # Browsers must use HTTPS for the next year.
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # The camera is for the try-on only; nothing else on the device is used.
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+
+  # Only our own code, the try-on models, Google Fonts and Google Analytics may load,
+  # and no other website may show these pages inside a frame.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+  Header always set X-Frame-Options "SAMEORIGIN"
+
+  # The one exception: client stores show the try-on widget (/embed, served from
+  # embed.html) inside their own pages.
+  <Files "embed.html">
+    Header always unset X-Frame-Options
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://storage.googleapis.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+  </Files>
+
+  # ------------------------------------------------------------------ caching
+  # Built files carry a fingerprint in their name: safe to keep for a year.
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(png|jpe?g|webp|gif|svg|ico|woff2?|hdr|obb|PNG)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  # Pages are always checked for a newer version, so a deploy shows at once.
+  <FilesMatch "\.(html|webmanifest|xml|txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # The loader on client websites must always be fresh.
   <Files "vyro.js">
     Header set Cache-Control "public, max-age=300"
   </Files>
+</IfModule>
+
+# -------------------------------------------------------------- compression
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/manifest+json application/wasm
+</IfModule>
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml application/xml application/json application/javascript text/javascript image/svg+xml application/manifest+json
+</IfModule>
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/webp .webp
+  AddType application/wasm .wasm
 </IfModule>
 
 # Deployment bookkeeping is not for visitors.

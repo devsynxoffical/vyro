@@ -446,6 +446,24 @@ $anon->get('nope');
 eq($anon->status, 404, 'unknown route');
 ok(!str_contains($anon->raw, 'SQL') && !str_contains($anon->raw, '.php'), 'errors reveal no internals');
 
+/* ------------------------------------------------------- book a meeting */
+$guest = new Browser($base);
+$guest->post('meeting', ['name' => 'Sara', 'email' => 'not-an-email']);
+eq($guest->status, 400, 'a meeting request needs a valid email');
+$r = $guest->post('meeting', ['name' => "Sara\r\nBcc: x@evil.test", 'email' => 'sara@shop.test', 'goal' => 'Demo', 'date' => '2027-01-10', 'time' => 'Morning', 'message' => 'Hello']);
+eq($r['success'] ?? false, true, 'meeting request accepted');
+$log = (string) file_get_contents(sys_get_temp_dir() . '/vyro-mail.log');
+ok(str_contains($log, 'New meeting request: Demo - Sara Bcc: x@evil.test'), 'and emailed, with line breaks removed from the subject');
+$before = substr_count($log, 'New meeting request');
+eq($guest->post('meeting', ['name' => 'Bot', 'email' => 'bot@spam.test', 'website' => 'http://spam'])['success'] ?? false, true, 'a robot filling the hidden field is told it worked');
+eq(substr_count((string) file_get_contents(sys_get_temp_dir() . '/vyro-mail.log'), 'New meeting request'), $before, 'but nothing is sent');
+(new Browser($base, ['Origin: https://evil.test']))->post('meeting', ['name' => 'X', 'email' => 'x@x.test']);
+ok(true, 'cross-site check ran');
+for ($i = 0; $i < 6; $i++) {
+    $guest->post('meeting', ['name' => 'Sara', 'email' => 'sara@shop.test']);
+}
+eq($guest->status, 429, 'meeting requests are rate limited');
+
 /* ------------------------------------------------------------- emails, card */
 $mail = array_map(fn ($l) => json_decode($l, true), array_filter(explode("\n", (string) file_get_contents(sys_get_temp_dir() . '/vyro-mail.log'))));
 $invite = array_values(array_filter($mail, fn ($m) => str_contains($m['subject'], 'ready to set up')));

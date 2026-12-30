@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { HeroVisual } from '../components/site/HeroVisual';
 import { useRedesignEffects } from '../hooks/useRedesignEffects';
-import { EMAIL, INSTAGRAM, openMeetingModal } from '../lib/constants';
+import { EMAIL, INSTAGRAM, PHONE_DISPLAY, WHATSAPP, openMeetingModal } from '../lib/constants';
 import './Redesign.css';
 
 const SERVE = [
@@ -458,7 +458,7 @@ export function HomePage() {
             <div className="phone-mock">
               <div className="notch" />
               <div className="screen">
-                <img src="/demo/phone-1.png" alt="Vyro virtual try-on — watch" />
+                <img src="/demo/phone-1.webp" width={853} height={1844} loading="lazy" decoding="async" alt="Vyro virtual try-on — watch" />
               </div>
             </div>
           </div>
@@ -466,7 +466,7 @@ export function HomePage() {
             <div className="phone-mock">
               <div className="notch" />
               <div className="screen">
-                <img src="/demo/phone-2.jpeg" alt="Vyro virtual try-on — glasses" />
+                <img src="/demo/phone-2.jpeg" width={900} height={1600} loading="lazy" decoding="async" alt="Vyro virtual try-on — glasses" />
               </div>
             </div>
           </div>
@@ -474,7 +474,7 @@ export function HomePage() {
             <div className="phone-mock">
               <div className="notch" />
               <div className="screen">
-                <img src="/demo/phone-3.jpeg" alt="Vyro virtual try-on — jewelry" />
+                <img src="/demo/phone-3.jpeg" width={740} height={1600} loading="lazy" decoding="async" alt="Vyro virtual try-on — jewelry" />
               </div>
             </div>
           </div>
@@ -586,6 +586,9 @@ export function HomePage() {
         </div>
         <div className="contact-links">
           <a href={EMAIL}>info@vyroes.tech</a>
+          <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${PHONE_DISPLAY}`}>
+            WhatsApp
+          </a>
           <a href={INSTAGRAM} target="_blank" rel="noopener noreferrer">
             Instagram
           </a>
