@@ -27,13 +27,13 @@ function hintFor(type: ProductType, facing: CameraFacing): string {
   const back = facing === 'environment';
   switch (type) {
     case 'glasses':
-      return back ? 'Point the back camera at your face' : 'Look at the camera';
+      return back ? 'Point the camera at your face' : 'Look at the camera';
     case 'necklace':
       return back ? 'Point the camera at your face and shoulders' : 'Face the camera, shoulders in view';
     case 'watch':
-      return back ? 'Point the camera at your wrist' : 'Show your wrist to the camera';
+      return back ? 'Point the back camera at your wrist' : 'Show your wrist to the camera (or switch to Back camera)';
     case 'ring':
-      return back ? 'Point the camera at your ring finger' : 'Show your ring finger';
+      return back ? 'Point the back camera at your ring finger' : 'Show your ring finger (or switch to Back camera)';
   }
 }
 
@@ -53,7 +53,6 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
   const [modelLoading, setModelLoading] = useState(false);
   const [cameraFacing, setCameraFacing] = useState<CameraFacing>('user');
   const [switchingCamera, setSwitchingCamera] = useState(false);
-  const [canFlip, setCanFlip] = useState(true);
 
   productRef.current = activeProduct;
   cameraFacingRef.current = cameraFacing;
@@ -98,9 +97,6 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
       if (!isCurrent()) return;
       engine.start();
       setCameraFacing(engine.getCameraFacing());
-      void engine.hasMultipleCameras().then((multi) => {
-        if (isCurrent()) setCanFlip(multi);
-      });
       await engine.setProduct(productRef.current);
     } catch (err) {
       engine.destroy();
@@ -128,15 +124,23 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
     void engine.setProduct(activeProduct);
   }, [activeProduct]);
 
-  const flipCamera = async () => {
-    const next: CameraFacing = cameraFacing === 'user' ? 'environment' : 'user';
-    if (switchingCamera || !engineRef.current) return;
+  const selectCamera = async (targetFacing: CameraFacing) => {
+    if (switchingCamera) return;
+    if (cameraFacing === targetFacing && status === 'ready') return;
     setSwitchingCamera(true);
     const previous = cameraFacing;
-    setCameraFacing(next);
+    setCameraFacing(targetFacing);
+    cameraFacingRef.current = targetFacing;
     try {
-      const actual = await engineRef.current.switchCamera(next);
-      setCameraFacing(actual);
+      if (!engineRef.current || status !== 'ready') {
+        await initEngine();
+      } else {
+        const actual = await engineRef.current.switchCamera(targetFacing);
+        setCameraFacing(actual);
+        if (actual !== targetFacing && targetFacing === 'environment') {
+          setStatusMessage('Back camera not available on this device');
+        }
+      }
     } catch (err) {
       setCameraFacing(engineRef.current?.getCameraFacing() ?? previous);
       setStatus('error');
@@ -144,6 +148,11 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
     } finally {
       setSwitchingCamera(false);
     }
+  };
+
+  const flipCamera = async () => {
+    const next: CameraFacing = cameraFacing === 'user' ? 'environment' : 'user';
+    await selectCamera(next);
   };
 
   const takeScreenshot = () => {
@@ -212,13 +221,44 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
           </div>
         )}
 
-        {ready && (
+        <div className="tryon-stage__top-bar">
           <div className="tryon-stage__status" aria-live="polite">
-            <span className={tracking ? 'is-on' : ''}>
-              {tracking ? 'Tracking active' : modelLoading ? 'Loading tracker…' : 'Finding target…'}
-            </span>
+            {ready && (
+              <span className={tracking ? 'is-on' : ''}>
+                {tracking ? 'Tracking active' : modelLoading ? 'Loading tracker…' : 'Finding target…'}
+              </span>
+            )}
           </div>
-        )}
+
+          <div className="tryon-camera-toggle" role="group" aria-label="Camera selection">
+            <button
+              type="button"
+              className={`tryon-camera-toggle__btn ${cameraFacing === 'user' ? 'is-active' : ''}`}
+              onClick={() => void selectCamera('user')}
+              disabled={switchingCamera}
+              title="Use front-facing camera"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="tryon-camera-toggle__icon" aria-hidden>
+                <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" />
+              </svg>
+              <span>Front</span>
+            </button>
+            <button
+              type="button"
+              className={`tryon-camera-toggle__btn ${cameraFacing === 'environment' ? 'is-active' : ''}`}
+              onClick={() => void selectCamera('environment')}
+              disabled={switchingCamera}
+              title="Use back-facing camera"
+            >
+              <svg viewBox="0 0 20 20" fill="currentColor" className="tryon-camera-toggle__icon" aria-hidden>
+                <path fillRule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.12-1.12A1 1 0 009.878 3H6.122a1 1 0 00-.707.293l-1.12 1.12A1 1 0 013.586 5H4zm6 9a4 4 0 100-8 4 4 0 000 8z" clipRule="evenodd" />
+              </svg>
+              <span>Back</span>
+            </button>
+          </div>
+        </div>
+
+        {ready && <p className="tryon-stage__hint">{hint}</p>}
 
         <div className="tryon-stage__actions">
           <button
@@ -263,25 +303,20 @@ export function TryOnViewer({ activeProduct, onProductChange, products }: TryOnV
           </button>
           <button
             type="button"
-            className="tryon-icon-btn"
-            aria-label={cameraFacing === 'user' ? 'Use back camera' : 'Use front camera'}
-            disabled={!ready || switchingCamera || !canFlip}
-            title={canFlip ? undefined : 'Only one camera on this device'}
+            className={`tryon-icon-btn ${switchingCamera ? 'is-switching' : ''}`}
+            aria-label={cameraFacing === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
+            disabled={!ready || switchingCamera}
+            title={cameraFacing === 'user' ? 'Switch to back camera' : 'Switch to front camera'}
             onClick={() => void flipCamera()}
           >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M4 8h4l2-3h8l2 3h2v11H4V8z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <circle cx="12" cy="13" r="3" stroke="currentColor" strokeWidth="2" />
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M20 10c0-4.418-3.582-8-8-8s-8 3.582-8 8c0 2.21.896 4.21 2.343 5.657" />
+              <path d="M4 14c0 4.418 3.582 8 8 8s8-3.582 8-8c0-2.21-.896-4.21-2.343-5.657" />
+              <polyline points="2 6 4 10 8 10" />
+              <polyline points="22 18 20 14 16 14" />
             </svg>
           </button>
         </div>
-
-        {ready && <p className="tryon-stage__hint">{hint}</p>}
       </div>
 
       <div className="tryon-picker">
