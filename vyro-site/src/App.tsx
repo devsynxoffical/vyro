@@ -7,12 +7,6 @@ import {
   useLocation,
 } from 'react-router-dom';
 import { SiteShell } from './components/site/SiteShell';
-import { HomePage } from './pages/HomePage';
-import { ChallengePage } from './pages/ChallengePage';
-import { PlatformPage } from './pages/PlatformPage';
-import { ExperiencePage } from './pages/ExperiencePage';
-import { IntegratePage } from './pages/IntegratePage';
-import { PricingPage } from './pages/PricingPage';
 import { trackPageView } from './lib/analytics';
 import { applySeo } from './lib/seo';
 
@@ -39,20 +33,27 @@ function AppRoutes() {
   return <SiteRoutes />;
 }
 
+/**
+ * The public website is a separate static page at "/". Any address this app
+ * does not own (including "/" itself and "/#contact") goes there with a real
+ * page load.
+ */
+function ToWebsite() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!import.meta.env.DEV) window.location.replace('/' + hash);
+  }, [hash]);
+  return null;
+}
+
 function SiteRoutes() {
   return (
     <Routes>
       <Route path="embed" element={<Suspense fallback={null}><EmbedTryOnPage /></Suspense>} />
       <Route element={<SiteShell />}>
-        <Route index element={<HomePage />} />
         <Route path="try-on" element={<Suspense fallback={null}><TryOnPage /></Suspense>} />
         <Route path="demo" element={<Navigate to="/try-on" replace />} />
-        <Route path="challenge" element={<ChallengePage />} />
-        <Route path="platform" element={<PlatformPage />} />
-        <Route path="experience" element={<ExperiencePage />} />
-        <Route path="integrate" element={<IntegratePage />} />
-        <Route path="pricing" element={<PricingPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<ToWebsite />} />
       </Route>
     </Routes>
   );

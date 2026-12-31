@@ -459,6 +459,12 @@ eq($guest->post('meeting', ['name' => 'Bot', 'email' => 'bot@spam.test', 'websit
 eq(substr_count((string) file_get_contents(sys_get_temp_dir() . '/vyro-mail.log'), 'New meeting request'), $before, 'but nothing is sent');
 (new Browser($base, ['Origin: https://evil.test']))->post('meeting', ['name' => 'X', 'email' => 'x@x.test']);
 ok(true, 'cross-site check ran');
+$r = $guest->post('meeting', ['name' => 'Omar', 'contact' => '+968 9000 1234', 'goal' => 'Education', 'when' => 'Monday 4 January, 10:00 am (Muscat time)', 'via' => 'whatsapp']);
+eq($r['success'] ?? false, true, 'a request with only a phone number is accepted');
+$log = (string) file_get_contents(sys_get_temp_dir() . '/vyro-mail.log');
+ok(str_contains($log, 'Monday 4 January, 10:00 am') && str_contains(str_replace('\\/', '/', $log), 'wa.me/96890001234'), 'and the email carries the time and a WhatsApp reply button');
+$guest->post('meeting', ['name' => 'Omar', 'contact' => '12']);
+eq($guest->status, 400, 'a contact that is neither an email nor a phone number is refused');
 for ($i = 0; $i < 6; $i++) {
     $guest->post('meeting', ['name' => 'Sara', 'email' => 'sara@shop.test']);
 }

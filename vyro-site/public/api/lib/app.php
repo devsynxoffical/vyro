@@ -148,26 +148,37 @@ try {
         }
         $name = $line('name', 120);
         $email = $line('email', 200);
-        if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            fail(400, 'Please enter your name and a valid email address.');
+        // The website's form has one "phone or email" field.
+        $contact = $line('contact', 200);
+        if ($email === '' && filter_var($contact, FILTER_VALIDATE_EMAIL)) {
+            $email = $contact;
+        }
+        $hasEmail = (bool) filter_var($email, FILTER_VALIDATE_EMAIL);
+        $phone = $line('phone', 50) ?: ($hasEmail && $contact === $email ? '' : $contact);
+        if ($name === '' || (!$hasEmail && strlen((string) preg_replace('/\D/', '', $phone)) < 7)) {
+            fail(400, 'Please enter your name and a valid email address or phone number.');
         }
         if (!rate_ok('meeting:' . client_ip(), 5, 3600)) {
             fail(429, 'Too many requests. Please try again later or email us directly.');
         }
         $goal = $line('goal', 100) ?: 'Meeting request';
+        $when = $line('when', 120) ?: trim(($line('date', 50) ?: 'Flexible') . ' ' . $line('time', 50));
         $admins = array_values(array_filter(array_map('trim', explode(',', (string) cfg('admin_emails', '')))));
         $to = (string) cfg('meeting_to', $admins[0] ?? 'info@' . (parse_url(app_url(), PHP_URL_HOST) ?: 'localhost'));
+        $via = ['whatsapp' => 'The visitor chose to send it by WhatsApp as well.', 'email' => 'The visitor chose to send it from their own email as well.'][$line('via', 20)] ?? '';
         $sent = send_mail($to, "New meeting request: $goal - $name", [
             'heading' => 'New meeting request',
             'tone' => 'ok', 'label' => 'Website',
             'body' => mb_substr(trim((string) ($in['message'] ?? '')), 0, 5000) ?: 'No message was added.',
             'rows' => [
-                ['Name', $name], ['Email', $email], ['Phone', $line('phone', 50) ?: 'Not provided'], ['Meeting goal', $goal],
-                ['Preferred date', $line('date', 50) ?: 'Flexible'], ['Best time', $line('time', 50) ?: 'Flexible'],
+                ['Name', $name], ['Email', $hasEmail ? $email : 'Not provided'], ['Phone', $phone ?: 'Not provided'],
+                ['Topic', $goal], ['Suggested time', $when],
             ],
-            'button' => ['Reply to ' . $name, 'mailto:' . $email],
-            'note' => 'Sent from the "Book a meeting" form on the website. Replying to this email answers ' . $name . ' directly.',
-        ], $email);
+            'button' => $hasEmail
+                ? ['Reply to ' . $name, 'mailto:' . $email]
+                : ['Message ' . $name . ' on WhatsApp', 'https://wa.me/' . preg_replace('/\D/', '', $phone)],
+            'note' => trim('Sent from the "Book a Meeting" form on the website. The meeting is not confirmed until you reply. ' . $via),
+        ], $hasEmail ? $email : null);
         if (!$sent) {
             fail(502, 'Your request could not be sent. Please email us directly.');
         }

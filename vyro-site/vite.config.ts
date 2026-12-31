@@ -10,6 +10,9 @@ const proxy = { '/api': backend, '/uploads': backend };
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // The public website is the static page in site/; this app (try-on demo, embed
+  // widget, client portal, admin) is built from app.html.
+  build: { rollupOptions: { input: 'app.html' } },
   server: { proxy },
   preview: { proxy },
 });
