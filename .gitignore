@@ -10,3 +10,6 @@ dist/
 vyro-site/public/api/config.php
 vyro-site/public/uploads/*
 !vyro-site/public/uploads/.htaccess
+
+# Packaged copies of the site for download; rebuilt on demand, not kept in the repository.
+/deliverables/
