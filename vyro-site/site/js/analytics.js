@@ -12,6 +12,7 @@ if (/^G-[A-Z0-9]+$/.test(id)) {
     if (href.includes('wa.me')) vyroTrack('contact_click', { method: 'whatsapp' });
     else if (href.includes('instagram.com')) vyroTrack('contact_click', { method: 'instagram' });
     else if (href.includes('linkedin.com')) vyroTrack('contact_click', { method: 'linkedin' });
+    else if (href.startsWith('tel:')) vyroTrack('contact_click', { method: 'phone' });
     else if (href.startsWith('mailto:')) vyroTrack('contact_click', { method: 'email' });
     else if (el.hasAttribute('data-meet')) vyroTrack('meeting_form_open');
     else if (/^#(education|heritage|retail|cinema)$/.test(href)) vyroTrack('experience_open', { experience: href.slice(1) });

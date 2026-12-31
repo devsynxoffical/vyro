@@ -55,5 +55,6 @@ const TONES = [['#home', '#0f0518', '#0f0518'], ['#story', '#5c1a5c', '#2a1c6e']
 window.relight = () => tone?.[0].id === 'home' && hue(...Sky);
 const look = () => { const m = innerHeight * .55, t = TONES.filter(x => x[0].getBoundingClientRect().top < m).pop() || TONES[0]; if (t !== tone) { tone = t; t[0].id === 'home' ? hue(...Sky) : hue(t[1], t[2]); } light(); }; addEventListener('scroll', look, { passive: true }); addEventListener('resize', look); look();
 
+$('#fyear').textContent = new Date().getFullYear();
 $('#snd').onclick = e => e.currentTarget.setAttribute('aria-pressed', Sound.toggle());
 }
